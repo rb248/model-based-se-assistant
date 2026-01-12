@@ -200,6 +200,40 @@ class ProjectStorage:
             )
             conn.commit()
 
+    def list_projects_with_latest_version(self) -> List[Dict[str, Any]]:
+        """List all projects with summary of their latest version."""
+        query = """
+        WITH LatestVersions AS (
+            SELECT
+                project_id, version_id, status, quality_score,
+                ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY created_at DESC) as rn
+            FROM versions
+        )
+        SELECT
+            p.project_id, p.name, p.description, p.tags, p.created_at, p.updated_at,
+            lv.version_id, lv.status, lv.quality_score
+        FROM projects p
+        LEFT JOIN LatestVersions lv ON p.project_id = lv.project_id AND lv.rn = 1
+        ORDER BY p.updated_at DESC
+        """
+        with self._connection() as conn:
+            rows = conn.execute(query).fetchall()
+
+        projects = []
+        for row in rows:
+             projects.append({
+                "project_id": row["project_id"],
+                "name": row["name"],
+                "description": row["description"],
+                "tags": row["tags"].split(",") if row["tags"] else [],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+                "latest_version_id": row["version_id"],
+                "latest_status": row["status"],
+                "latest_quality_score": row["quality_score"],
+             })
+        return projects
+
     # ------------------------------------------------------------------
     # Version helpers
     # ------------------------------------------------------------------

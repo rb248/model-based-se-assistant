@@ -79,33 +79,22 @@ async def create_project(request: CreateProjectRequest):
 async def list_projects():
     """List all projects with their latest version summary."""
     try:
-        conn = storage._get_connection()
-        cursor = conn.execute(
-            "SELECT project_id, name, description, tags, created_at, updated_at FROM projects ORDER BY updated_at DESC"
-        )
-        rows = cursor.fetchall()
+        projects_data = storage.list_projects_with_latest_version()
         
-        projects = []
-        for row in rows:
-            project_id = row[0]
-            latest = storage.get_latest_version(project_id)
-            
-            projects.append(
-                ProjectSummary(
-                    project_id=row[0],
-                    name=row[1],
-                    description=row[2],
-                    tags=row[3].split(",") if row[3] else [],
-                    created_at=datetime.fromisoformat(row[4]),
-                    updated_at=datetime.fromisoformat(row[5]),
-                    latest_version_id=latest.version_id if latest else None,
-                    latest_status=latest.status if latest else None,
-                    latest_quality_score=latest.quality_score if latest else None,
-                )
+        return [
+            ProjectSummary(
+                project_id=p["project_id"],
+                name=p["name"],
+                description=p["description"],
+                tags=p["tags"],
+                created_at=datetime.fromisoformat(p["created_at"]),
+                updated_at=datetime.fromisoformat(p["updated_at"]),
+                latest_version_id=p["latest_version_id"],
+                latest_status=p["latest_status"],
+                latest_quality_score=p["latest_quality_score"],
             )
-        
-        conn.close()
-        return projects
+            for p in projects_data
+        ]
     except Exception as e:
         logger.error(f"[API] Error listing projects: {e}")
         raise HTTPException(status_code=500, detail=str(e))
